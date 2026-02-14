@@ -1,0 +1,143 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper Functions ──────────────────────────────────────────────
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function getProjectRole(projectId) {
+      return get(/databases/$(database)/documents/projects/$(projectId)/members/$(request.auth.uid)).data.role;
+    }
+
+    function isProjectMember(projectId) {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/projects/$(projectId)/members/$(request.auth.uid));
+    }
+
+    function isProjectAdmin(projectId) {
+      return isProjectMember(projectId)
+        && getProjectRole(projectId) in ['owner', 'admin'];
+    }
+
+    function isProjectOwner(projectId) {
+      return isProjectMember(projectId)
+        && getProjectRole(projectId) == 'owner';
+    }
+
+    function isValidTask() {
+      let data = request.resource.data;
+      return data.keys().hasAll(['title', 'status', 'columnId', 'projectId', 'createdBy', 'createdAt'])
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && data.status in ['todo', 'in_progress', 'done', 'archived'];
+    }
+
+    function isValidMessage() {
+      let data = request.resource.data;
+      return data.keys().hasAll(['text', 'senderId', 'projectId', 'createdAt'])
+        && data.text is string
+        && data.text.size() > 0
+        && data.text.size() <= 5000
+        && data.senderId == request.auth.uid;
+    }
+
+    // ── Users ─────────────────────────────────────────────────────────
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdAt', 'uid']);
+      allow delete: if false;
+
+      match /notifications/{notificationId} {
+        allow read, update: if isOwner(userId);
+        allow create: if isAuthenticated();
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // ── Projects ──────────────────────────────────────────────────────
+
+    match /projects/{projectId} {
+      allow read: if isProjectMember(projectId);
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isProjectAdmin(projectId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerId', 'createdAt']);
+      allow delete: if isProjectOwner(projectId);
+
+      // Project members subcollection
+      match /members/{memberId} {
+        allow read: if isProjectMember(projectId);
+        allow create: if isProjectAdmin(projectId);
+        allow update: if isProjectAdmin(projectId)
+          && !(memberId == resource.data.uid && getProjectRole(projectId) != 'owner');
+        allow delete: if isProjectAdmin(projectId) || isOwner(memberId);
+      }
+
+      // Columns subcollection
+      match /columns/{columnId} {
+        allow read: if isProjectMember(projectId);
+        allow write: if isProjectAdmin(projectId);
+      }
+    }
+
+    // ── Tasks ─────────────────────────────────────────────────────────
+
+    match /tasks/{taskId} {
+      allow read: if isAuthenticated()
+        && isProjectMember(resource.data.projectId);
+      allow create: if isAuthenticated()
+        && isProjectMember(request.resource.data.projectId)
+        && isValidTask()
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isAuthenticated()
+        && isProjectMember(resource.data.projectId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdBy', 'createdAt', 'projectId']);
+      allow delete: if isAuthenticated()
+        && (resource.data.createdBy == request.auth.uid || isProjectAdmin(resource.data.projectId));
+
+      match /comments/{commentId} {
+        allow read: if isAuthenticated()
+          && isProjectMember(get(/databases/$(database)/documents/tasks/$(taskId)).data.projectId);
+        allow create: if isAuthenticated()
+          && request.resource.data.authorId == request.auth.uid;
+        allow update: if isAuthenticated()
+          && resource.data.authorId == request.auth.uid;
+        allow delete: if isAuthenticated()
+          && resource.data.authorId == request.auth.uid;
+      }
+    }
+
+    // ── Messages ──────────────────────────────────────────────────────
+
+    match /messages/{messageId} {
+      allow read: if isAuthenticated()
+        && isProjectMember(resource.data.projectId);
+      allow create: if isAuthenticated()
+        && isProjectMember(request.resource.data.projectId)
+        && isValidMessage();
+      allow update: if false;
+      allow delete: if isAuthenticated()
+        && resource.data.senderId == request.auth.uid;
+    }
+
+    // ── Activity Logs (read-only, written by Cloud Functions) ─────────
+
+    match /activity/{activityId} {
+      allow read: if isAuthenticated()
+        && isProjectMember(resource.data.projectId);
+      allow write: if false;
+    }
+  }
+}

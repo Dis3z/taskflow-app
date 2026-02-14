@@ -1,0 +1,83 @@
+{
+  "expo": {
+    "name": "TaskFlow",
+    "slug": "taskflow-app",
+    "version": "1.4.2",
+    "orientation": "portrait",
+    "icon": "./src/assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./src/assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0F172A"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.nicolaslumbert.taskflow",
+      "buildNumber": "42",
+      "infoPlist": {
+        "NSCameraUsageDescription": "TaskFlow needs camera access to capture photos for task attachments.",
+        "NSPhotoLibraryUsageDescription": "TaskFlow needs photo library access to attach images to tasks.",
+        "UIBackgroundModes": ["remote-notification"]
+      },
+      "config": {
+        "googleSignIn": {
+          "reservedClientId": "com.googleusercontent.apps.PLACEHOLDER"
+        }
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./src/assets/adaptive-icon.png",
+        "backgroundColor": "#0F172A"
+      },
+      "package": "com.nicolaslumbert.taskflow",
+      "versionCode": 42,
+      "permissions": [
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE"
+      ],
+      "googleServicesFile": "./google-services.json"
+    },
+    "web": {
+      "favicon": "./src/assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "icon": "./src/assets/notification-icon.png",
+          "color": "#6366F1",
+          "sounds": ["./src/assets/sounds/notification.wav"]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow TaskFlow to access your photos for task attachments."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+      }
+    },
+    "owner": "nicolaslumbert",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+    }
+  }
+}
